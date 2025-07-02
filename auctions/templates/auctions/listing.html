@@ -1,0 +1,100 @@
+{% extends "auctions/layout.html" %}
+{% load static %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'auctions/layout.css' %}">
+
+<div class="listing-container">
+    <h2 class="listing-title">{{ listing.title }}</h2>
+    {% if user.is_authenticated %}
+    <form action="{% url 'toggle_watchlist' listing.id %}" method="POST" class="watchlist-form">
+        {% csrf_token %}
+        {% if is_watching %}
+            <button type="submit" class="btn btn-outline-danger">Remove from Watchlist</button>
+        {% else %}
+            <button type="submit" class="btn btn-outline-primary">Add to Watchlist</button>
+        {% endif %}
+    </form>
+    {% endif %}
+    <div class="listing-details">
+        <img src="{{ listing.image_url }}" alt="Listing Image" class="listing-image">
+        <div class="listing-info">
+            <p><strong>Description:</strong> {{ listing.description }}</p>
+            <p><strong>Category:</strong> {{ listing.category }}</p>
+            <p><strong>Listed by:</strong> <strong>{{ listing.owner.username }}</strong></p>
+            <p><strong>Status:</strong> {% if listing.active %}<span class="badge active">Active</span>{% else %}<span class="badge closed">Closed</span>{% endif %}</p>
+            <p><strong>Current Price:</strong> ${{ highest_bid.amount|default:listing.starting_bid }}</p>
+            <p><strong>Total Bids:</strong> {{ listing.bids.count }}</p>
+        </div>
+    </div>
+
+    {% if user.is_authenticated %}
+        <!-- Watchlist Button -->
+        
+
+        <!-- Bidding Form -->
+        {% if listing.active and user != listing.owner %}
+            <div class="bid-section">
+                <h3>Place a Bid</h3>
+                <form action="{% url 'place_bid' listing.id %}" method="POST">
+                    {% csrf_token %}
+                    <input type="number" name="bid" class="form-control bid-input" step="0.01" min="{{ highest_bid.amount|default:listing.starting_bid }}" required>
+                    <button type="submit" class="btn btn-success mt-2">Place Bid</button>
+                </form>
+                {% if bid_error %}
+                    <div class="alert alert-danger mt-2">{{ bid_error }}</div>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <!-- Close Auction -->
+        {% if user == listing.owner and listing.active %}
+            <form action="{% url 'close_auction' listing.id %}" method="POST">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger mt-3">Close Auction</button>
+            </form>
+        {% endif %}
+
+        <!-- Winner Message -->
+        {% if not listing.active and user == winner %}
+            <div class="alert alert-success mt-3">
+                 Congratulations! You won this auction.
+            </div>
+        {% endif %}
+        <hr>
+<h4>Comments</h4>
+
+{% if user.is_authenticated %}
+    <!-- Comment Form -->
+    <form action="{% url 'add_comment' listing.id %}" method="POST" class="mb-4">
+        {% csrf_token %}
+        <div class="form-group">
+            <textarea name="comment" class="form-control" rows="3" placeholder="Add a comment..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-secondary mt-2">Post Comment</button>
+    </form>
+{% else %}
+    <p><a href="{% url 'login' %}">Log in</a> to post a comment.</p>
+{% endif %}
+
+<!-- Display Comments -->
+{% for comment in comments %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <h6 class="card-subtitle mb-2 text-muted">
+                {{ comment.user.username }} 
+                <small class="float-end">{{ comment.timestamp|date:"M d, Y H:i" }}</small>
+            </h6>
+            <p class="card-text">{{ comment.content }}</p>
+        </div>
+    </div>
+{% empty %}
+    <p class="text-muted">No comments yet.</p>
+{% endfor %}
+
+    {% else %}
+        <p><a href="{% url 'login' %}">Log in</a> to bid, comment, or add to your watchlist.</p>
+    {% endif %}
+
+    <a href="{% url 'index' %}" class="btn btn-link mt-3">Back to Listings</a>
+</div>
+{% endblock %}
